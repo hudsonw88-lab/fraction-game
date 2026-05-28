@@ -1,0 +1,9 @@
+# Claude Code local settings (machine-specific)
+.claude/
+
+# Godot cache (covered again here for clarity at repo root)
+fraction-game/.godot/
+
+# OS noise
+.DS_Store
+Thumbs.db

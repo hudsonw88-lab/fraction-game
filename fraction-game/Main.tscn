@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://b8j3jj76t1rte"]
+
+[ext_resource type="Script" uid="uid://cudsnnn5pkio" path="res://FractionGrid.gd" id="1_grid"]
+
+[node name="Node2D" type="Node2D" unique_id=1213261562]
+script = ExtResource("1_grid")
