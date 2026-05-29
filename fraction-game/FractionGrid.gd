@@ -934,13 +934,125 @@ func _save_scores() -> void:
 
 # --- Wave helper (shared by chain clears and shuffle) ---
 
+func _overflow_game_over_sequence(empty: Array, count: int) -> void:
+	var vp := get_viewport().get_visible_rect().size
+
+	# Fill whatever empty cells remain as a normal wave
+	if not empty.is_empty():
+		empty.shuffle()
+		for i in empty.size():
+			var cell: Vector2i = empty[i]
+			grid_data[cell.y][cell.x] = _tick_spawn_counter(_random_tile_wave())
+		_apply_gravity()
+		var fill_tween := create_tween()
+		fill_tween.set_parallel(true)
+		for row in GRID_ROWS:
+			for col in GRID_COLS:
+				var data = grid_data[row][col]
+				if data == null or data["node"] != null:
+					continue
+				_spawn_tile(row, col)
+				var node: Panel = data["node"]
+				var target := node.position
+				node.position = Vector2(target.x, _grid_top - _tile_h)
+				fill_tween.tween_property(node, "position", target, 0.3) \
+					.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		await fill_tween.finished
+
+	# Rain the excess tiles from random positions above the grid
+	var overflow_count := count - empty.size()
+	var overflow_nodes: Array = []
+	var drop_tween := create_tween()
+	drop_tween.set_parallel(true)
+	for _i in overflow_count:
+		var start_x  := randf_range(MARGIN, vp.x - MARGIN - _tile_w)
+		var start_y  := randf_range(-_tile_h * 2.5, -_tile_h * 0.5)
+		var end_x    := start_x + randf_range(-20.0, 20.0)
+		var fall_dur := randf_range(0.45, 0.75)
+		var delay    := randf_range(0.0, 0.25)
+
+		var tile := Panel.new()
+		tile.position = Vector2(start_x, start_y)
+		tile.size = Vector2(_tile_w, _tile_h)
+		tile.pivot_offset = Vector2(_tile_w / 2.0, _tile_h / 2.0)
+		tile.rotation = randf_range(-0.2, 0.2)
+		tile.z_index = 5
+		var sty := StyleBoxFlat.new()
+		sty.bg_color = TILE_COLORS[randi() % TILE_COLORS.size()]
+		sty.corner_radius_top_left    = CORNER_RADIUS
+		sty.corner_radius_top_right   = CORNER_RADIUS
+		sty.corner_radius_bottom_left  = CORNER_RADIUS
+		sty.corner_radius_bottom_right = CORNER_RADIUS
+		tile.add_theme_stylebox_override("panel", sty)
+		var fkey := _pick_weighted_family()
+		var form: Array = FAMILIES[fkey][randi() % FAMILIES[fkey].size()]
+		var lbl := Label.new()
+		lbl.text = "%d/%d" % [form[0], form[1]]
+		lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment   = VERTICAL_ALIGNMENT_CENTER
+		var fs: int
+		match lbl.text.length():
+			1, 2, 3: fs = int(_tile_h * 0.34)
+			4:       fs = int(_tile_h * 0.27)
+			_:       fs = int(_tile_h * 0.21)
+		lbl.add_theme_font_size_override("font_size", fs)
+		lbl.add_theme_color_override("font_color", Color.WHITE)
+		tile.add_child(lbl)
+		add_child(tile)
+		overflow_nodes.append(tile)
+
+		drop_tween.tween_property(tile, "position", Vector2(end_x, _grid_top), fall_dur) \
+			.set_delay(delay) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		drop_tween.tween_property(tile, "rotation", randf_range(-0.08, 0.08), fall_dur) \
+			.set_delay(delay)
+	await drop_tween.finished
+
+	# Compress existing grid tiles down ~10px then bounce back
+	var grid_nodes: Array = []
+	var orig_ys: Array = []
+	for row in GRID_ROWS:
+		for col in GRID_COLS:
+			var d = grid_data[row][col]
+			if d != null and d["node"] != null:
+				grid_nodes.append(d["node"])
+				orig_ys.append(d["node"].position.y)
+	var compress := create_tween()
+	compress.set_parallel(true)
+	for node in grid_nodes:
+		compress.tween_property(node, "position:y", node.position.y + 10.0, 0.08)
+	await compress.finished
+	var decompress := create_tween()
+	decompress.set_parallel(true)
+	for i in grid_nodes.size():
+		decompress.tween_property(grid_nodes[i], "position:y", orig_ys[i], 0.14) \
+			.set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	await decompress.finished
+
+	# Overflow tiles fall off the bottom at individual speeds with a fade
+	var fall_tween := create_tween()
+	fall_tween.set_parallel(true)
+	for tile in overflow_nodes:
+		var fall_dur := randf_range(0.5, 0.85)
+		fall_tween.tween_property(tile, "position:y", vp.y + _tile_h, fall_dur) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		fall_tween.tween_property(tile, "modulate:a", 0.0, fall_dur)
+	await fall_tween.finished
+
+	for tile in overflow_nodes:
+		tile.queue_free()
+
+	_trigger_game_over()
+
+
 func _run_wave_if_due() -> bool:
 	if _turn_count < _next_wave_turn:
 		return true
 	var empty := _empty_cells()
 	var count := randi_range(WAVE_MIN, WAVE_MAX)
 	if empty.size() < count:
-		_trigger_game_over()
+		await _overflow_game_over_sequence(empty, count)
 		return false
 	empty.shuffle()
 
