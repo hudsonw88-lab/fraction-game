@@ -51,7 +51,7 @@ const POWERUP_COLORS: Dictionary = {
 	"family_swap":  Color("#20c050"),
 }
 
-const TOP_BAR_H        := 40.0
+const TOP_BAR_H        := 56.0
 const TURNS_PER_WAVE   := 5
 const WAVE_MIN         := 15
 const WAVE_MAX         := 20
@@ -85,6 +85,7 @@ var _picker_active := false
 var _picker_rects: Array = []   # Array of {rect: Rect2, value: String}
 var _picker_chosen := ""
 var _picker_done := false
+var _pause_overlay: ColorRect = null
 
 
 # --- Equivalence ---
@@ -152,13 +153,34 @@ func _ready() -> void:
 
 	_wave_label = Label.new()
 	_wave_label.position = Vector2(vp_size.x * 0.56, 0)
-	_wave_label.size = Vector2(vp_size.x * 0.44, _grid_top)
+	_wave_label.size = Vector2(vp_size.x * 0.44 - 54.0, _grid_top)
 	_wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_wave_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_wave_label.add_theme_font_size_override("font_size", 13)
 	_wave_label.add_theme_color_override("font_color", Color.WHITE)
 	_wave_label.text = "Next wave: %d" % TURNS_PER_WAVE
 	add_child(_wave_label)
+
+	var mb_size := 44.0
+	var mb_margin := 6.0
+	var menu_btn := Button.new()
+	menu_btn.position = Vector2(vp_size.x - mb_size - mb_margin, (_grid_top - mb_size) / 2.0)
+	menu_btn.size = Vector2(mb_size, mb_size)
+	menu_btn.text = "..."
+	menu_btn.add_theme_font_size_override("font_size", 16)
+	menu_btn.add_theme_color_override("font_color", Color.WHITE)
+	var mb_style := StyleBoxFlat.new()
+	mb_style.bg_color = Color("#3a3a50")
+	var mb_r := int(mb_size / 2.0)
+	mb_style.corner_radius_top_left    = mb_r
+	mb_style.corner_radius_top_right   = mb_r
+	mb_style.corner_radius_bottom_left  = mb_r
+	mb_style.corner_radius_bottom_right = mb_r
+	menu_btn.add_theme_stylebox_override("normal",  mb_style)
+	menu_btn.add_theme_stylebox_override("hover",   mb_style)
+	menu_btn.add_theme_stylebox_override("pressed", mb_style)
+	menu_btn.pressed.connect(_on_menu_pressed)
+	add_child(menu_btn)
 
 	_multiplier_label = Label.new()
 	_multiplier_label.position = Vector2(0, vp_size.y * 0.5 - 40)
@@ -215,6 +237,42 @@ func _ready() -> void:
 	_game_over_score.add_theme_color_override("font_color", Color.WHITE)
 	_game_over_score.text = ""
 	_game_over_overlay.add_child(_game_over_score)
+
+	var go_again_btn := Button.new()
+	go_again_btn.position = Vector2((vp_size.x - 200.0) / 2.0, vp_size.y * 0.35 + 157.0)
+	go_again_btn.size = Vector2(200.0, 54.0)
+	go_again_btn.text = "Play Again"
+	go_again_btn.add_theme_font_size_override("font_size", 20)
+	go_again_btn.add_theme_color_override("font_color", Color.WHITE)
+	var go_again_sty := StyleBoxFlat.new()
+	go_again_sty.bg_color = Color("#3a3a50")
+	go_again_sty.corner_radius_top_left    = 10
+	go_again_sty.corner_radius_top_right   = 10
+	go_again_sty.corner_radius_bottom_left  = 10
+	go_again_sty.corner_radius_bottom_right = 10
+	go_again_btn.add_theme_stylebox_override("normal",  go_again_sty)
+	go_again_btn.add_theme_stylebox_override("hover",   go_again_sty)
+	go_again_btn.add_theme_stylebox_override("pressed", go_again_sty)
+	go_again_btn.pressed.connect(func(): get_tree().reload_current_scene())
+	_game_over_overlay.add_child(go_again_btn)
+
+	var go_menu_btn := Button.new()
+	go_menu_btn.position = Vector2((vp_size.x - 200.0) / 2.0, vp_size.y * 0.35 + 224.0)
+	go_menu_btn.size = Vector2(200.0, 54.0)
+	go_menu_btn.text = "Main Menu"
+	go_menu_btn.add_theme_font_size_override("font_size", 20)
+	go_menu_btn.add_theme_color_override("font_color", Color.WHITE)
+	var go_btn_sty := StyleBoxFlat.new()
+	go_btn_sty.bg_color = Color("#3a3a50")
+	go_btn_sty.corner_radius_top_left    = 10
+	go_btn_sty.corner_radius_top_right   = 10
+	go_btn_sty.corner_radius_bottom_left  = 10
+	go_btn_sty.corner_radius_bottom_right = 10
+	go_menu_btn.add_theme_stylebox_override("normal",  go_btn_sty)
+	go_menu_btn.add_theme_stylebox_override("hover",   go_btn_sty)
+	go_menu_btn.add_theme_stylebox_override("pressed", go_btn_sty)
+	go_menu_btn.pressed.connect(func(): get_tree().change_scene_to_file("res://MainMenu.tscn"))
+	_game_over_overlay.add_child(go_menu_btn)
 
 	add_child(_game_over_overlay)
 
@@ -855,7 +913,23 @@ func _process_chain() -> void:
 func _trigger_game_over() -> void:
 	_game_over = true
 	_game_over_score.text = "Score: %d" % _score
+	_save_scores()
 	_game_over_overlay.visible = true
+
+
+func _save_scores() -> void:
+	var data := {"high_score": 0, "last_score": _score}
+	if FileAccess.file_exists("user://save.json"):
+		var f := FileAccess.open("user://save.json", FileAccess.READ)
+		var existing = JSON.parse_string(f.get_as_text())
+		f.close()
+		if existing is Dictionary and existing.has("high_score"):
+			data["high_score"] = int(existing["high_score"])
+	if _score > data["high_score"]:
+		data["high_score"] = _score
+	var fw := FileAccess.open("user://save.json", FileAccess.WRITE)
+	fw.store_string(JSON.stringify(data))
+	fw.close()
 
 
 # --- Wave helper (shared by chain clears and shuffle) ---
@@ -1438,3 +1512,76 @@ func _families_on_grid() -> Array:
 			if d != null and not d["is_filler"] and not d["is_wildcard"] and d["family"] != "":
 				seen[d["family"]] = true
 	return seen.keys()
+
+
+# --- In-game pause menu ---
+
+func _on_menu_pressed() -> void:
+	if _game_over or is_animating or _picker_active:
+		return
+	get_tree().paused = true
+	_show_pause_menu()
+
+
+func _show_pause_menu() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	_pause_overlay = ColorRect.new()
+	_pause_overlay.color = Color(0, 0, 0, 0.75)
+	_pause_overlay.position = Vector2.ZERO
+	_pause_overlay.size = vp
+	_pause_overlay.z_index = 15
+	_pause_overlay.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_pause_overlay)
+
+	var btn_w := vp.x * 0.62
+	var btn_h := 54.0
+	var btn_x := (vp.x - btn_w) / 2.0
+	var start_y := vp.y * 0.38
+
+	var entries: Array = [
+		["Restart",  _on_pause_restart],
+		["Give Up",  _on_pause_give_up],
+		["Exit",     _on_pause_exit],
+	]
+	for i in entries.size():
+		var label_text: String = entries[i][0]
+		var cb: Callable = entries[i][1]
+		var btn := Button.new()
+		btn.position = Vector2(btn_x, start_y + i * 68.0)
+		btn.size = Vector2(btn_w, btn_h)
+		btn.text = label_text
+		btn.add_theme_font_size_override("font_size", 20)
+		btn.add_theme_color_override("font_color", Color.WHITE)
+		var sty := StyleBoxFlat.new()
+		sty.bg_color = Color("#3a3a50")
+		sty.corner_radius_top_left    = 10
+		sty.corner_radius_top_right   = 10
+		sty.corner_radius_bottom_left  = 10
+		sty.corner_radius_bottom_right = 10
+		btn.add_theme_stylebox_override("normal",  sty)
+		btn.add_theme_stylebox_override("hover",   sty)
+		btn.add_theme_stylebox_override("pressed", sty)
+		btn.pressed.connect(cb)
+		_pause_overlay.add_child(btn)
+
+
+func _dismiss_pause_menu() -> void:
+	if _pause_overlay != null:
+		_pause_overlay.queue_free()
+		_pause_overlay = null
+	get_tree().paused = false
+
+
+func _on_pause_restart() -> void:
+	_dismiss_pause_menu()
+	get_tree().reload_current_scene()
+
+
+func _on_pause_give_up() -> void:
+	_dismiss_pause_menu()
+	_trigger_game_over()
+
+
+func _on_pause_exit() -> void:
+	get_tree().paused = false
+	get_tree().quit()
