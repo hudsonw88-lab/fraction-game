@@ -553,11 +553,27 @@ func _spawn_tile(row: int, col: int) -> void:
 	style.corner_radius_top_right   = CORNER_RADIUS
 	style.corner_radius_bottom_left  = CORNER_RADIUS
 	style.corner_radius_bottom_right = CORNER_RADIUS
+	style.border_width_bottom = 2
+	style.border_color = Color(0, 0, 0, 0.3)
 	if data["is_wildcard"] and data.has("match_color"):
 		style.set_border_width_all(4)
 		style.border_color = data["match_color"]
 	tile.add_theme_stylebox_override("panel", style)
 	add_child(tile)
+
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(1, 1, 1, 0.25))
+	gradient.set_color(1, Color(1, 1, 1, 0.0))
+	var grad_tex := GradientTexture2D.new()
+	grad_tex.gradient = gradient
+	grad_tex.fill_from = Vector2(0.5, 0.0)
+	grad_tex.fill_to   = Vector2(0.5, 0.5)
+	var shine := TextureRect.new()
+	shine.texture = grad_tex
+	shine.stretch_mode = TextureRect.STRETCH_SCALE
+	shine.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(shine)
 
 	if data["is_wildcard"]:
 		_add_powerup_icon(tile, data["powerup_type"])
@@ -620,8 +636,13 @@ func _set_highlight(col: int, row: int, on: bool) -> void:
 		style.set_border_width_all(4)
 		style.border_color = Color.WHITE if on else data["match_color"]
 	else:
-		style.set_border_width_all(3 if on else 0)
-		style.border_color = Color.WHITE
+		if on:
+			style.set_border_width_all(3)
+			style.border_color = Color.WHITE
+		else:
+			style.set_border_width_all(0)
+			style.border_width_bottom = 2
+			style.border_color = Color(0, 0, 0, 0.3)
 
 
 func _input(event: InputEvent) -> void:
