@@ -35,7 +35,7 @@ const TILE_COLORS: Array[Color] = [
 	Color("#EE7733"),
 	Color("#CC3311"),
 ]
-const FILLER_COLOR := Color("#7a7a8a")
+const FILLER_COLOR := Color("#2e2e3a")
 
 const POWERUP_TYPES: Array = ["bomb", "colour_blast", "stall", "family_swap"]
 const POWERUP_LABELS: Dictionary = {
@@ -86,6 +86,7 @@ var _picker_rects: Array = []   # Array of {rect: Rect2, value: String}
 var _picker_chosen := ""
 var _picker_done := false
 var _pause_overlay: ColorRect = null
+var _tile_font: FontFile
 
 
 # --- Equivalence ---
@@ -109,10 +110,44 @@ func _chain_anchor(chain: Array) -> Variant:
 # --- Startup ---
 
 func _ready() -> void:
+	_tile_font = load("res://assets/fonts/Silkscreen-Regular.ttf")
 	var vp_size := get_viewport().get_visible_rect().size
 	_grid_top = MARGIN + TOP_BAR_H
 	_tile_w = (vp_size.x - MARGIN * 2.0 - GAP * (GRID_COLS - 1)) / GRID_COLS
+	_tile_w = minf(_tile_w, (vp_size.x - MARGIN * 2.0 - GAP * float(GRID_COLS - 1)) / float(GRID_COLS))
 	_tile_h = (vp_size.y - _grid_top - MARGIN - GAP * (GRID_ROWS - 1)) / GRID_ROWS
+
+	var bg := ColorRect.new()
+	bg.color = Color("#1a1a2e")
+	bg.position = Vector2.ZERO
+	bg.size = vp_size
+	bg.z_index = -2
+	add_child(bg)
+	move_child(bg, 0)
+
+	var shared_border_style := StyleBoxFlat.new()
+	shared_border_style.bg_color = Color(0, 0, 0, 0)
+	shared_border_style.set_border_width_all(2)
+	shared_border_style.border_color = Color("#4a4a6a")
+	shared_border_style.corner_radius_top_left    = CORNER_RADIUS
+	shared_border_style.corner_radius_top_right   = CORNER_RADIUS
+	shared_border_style.corner_radius_bottom_left  = CORNER_RADIUS
+	shared_border_style.corner_radius_bottom_right = CORNER_RADIUS
+
+	var grid_border := Panel.new()
+	grid_border.position = Vector2(MARGIN / 2, _grid_top - GAP)
+	grid_border.size = Vector2(vp_size.x - MARGIN, vp_size.y - _grid_top - MARGIN / 2)
+	grid_border.z_index = -1
+	grid_border.add_theme_stylebox_override("panel", shared_border_style)
+	add_child(grid_border)
+	move_child(grid_border, 1)
+
+	var hud_line := ColorRect.new()
+	hud_line.color = Color("#4a4a6a")
+	hud_line.position = Vector2(0, _grid_top - GAP)
+	hud_line.size = Vector2(vp_size.x, 2)
+	hud_line.z_index = -1
+	add_child(hud_line)
 
 	_score_label = Label.new()
 	_score_label.position = Vector2(0, 0)
@@ -281,6 +316,11 @@ func _ready() -> void:
 	for row in GRID_ROWS:
 		for col in GRID_COLS:
 			_spawn_tile(row, col)
+
+	print("viewport width:    ", vp_size.x)
+	print("tile_w:            ", _tile_w)
+	print("grid total width:  ", MARGIN * 2 + GRID_COLS * _tile_w + (GRID_COLS - 1) * GAP)
+	print("grid border width: ", vp_size.x - MARGIN)
 
 
 # --- Grid seeding ---
@@ -559,20 +599,20 @@ func _spawn_tile(row: int, col: int) -> void:
 		style.set_border_width_all(4)
 		style.border_color = data["match_color"]
 	tile.add_theme_stylebox_override("panel", style)
+	tile.clip_contents = true
 	add_child(tile)
 
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1, 1, 1, 0.25))
-	gradient.set_color(1, Color(1, 1, 1, 0.0))
-	var grad_tex := GradientTexture2D.new()
-	grad_tex.gradient = gradient
-	grad_tex.fill_from = Vector2(0.5, 0.0)
-	grad_tex.fill_to   = Vector2(0.5, 0.5)
-	var shine := TextureRect.new()
-	shine.texture = grad_tex
-	shine.stretch_mode = TextureRect.STRETCH_SCALE
-	shine.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shine_style := StyleBoxFlat.new()
+	shine_style.bg_color = Color(1, 1, 1, 0.2)
+	shine_style.corner_radius_top_left    = CORNER_RADIUS
+	shine_style.corner_radius_top_right   = CORNER_RADIUS
+	shine_style.corner_radius_bottom_left  = 0
+	shine_style.corner_radius_bottom_right = 0
+	var shine := Panel.new()
+	shine.position = Vector2(0, 0)
+	shine.size = Vector2(_tile_w, _tile_h / 2)
 	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shine.add_theme_stylebox_override("panel", shine_style)
 	tile.add_child(shine)
 
 	if data["is_wildcard"]:
@@ -586,38 +626,41 @@ func _spawn_tile(row: int, col: int) -> void:
 		var num_lbl := Label.new()
 		num_lbl.name = "numerator"
 		num_lbl.text = num_str
-		num_lbl.position = Vector2(5, 4)
+		num_lbl.position = Vector2(5, -1)
 		num_lbl.size = Vector2(_tile_w, _tile_h * 0.5)
 		num_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		num_lbl.add_theme_font_size_override("font_size", fs_nd)
 		num_lbl.add_theme_color_override("font_color", Color("#F0EED0"))
 		num_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
 		num_lbl.add_theme_constant_override("outline_size", 3)
+		num_lbl.add_theme_font_override("font", _tile_font)
 		tile.add_child(num_lbl)
 
 		var slash_lbl := Label.new()
 		slash_lbl.name = "slash"
 		slash_lbl.text = "/"
-		slash_lbl.position = Vector2(_tile_w / 2.0 - fs_sl / 3.0, _tile_h / 2.0 - fs_sl / 2.0)
+		slash_lbl.position = Vector2(_tile_w / 2.0 - fs_sl / 3.0, _tile_h / 2.0 - fs_sl / 2.0 - 5)
 		slash_lbl.size = Vector2(fs_sl, fs_sl * 1.5)
 		slash_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slash_lbl.add_theme_font_size_override("font_size", fs_sl)
 		slash_lbl.add_theme_color_override("font_color", Color("#F0EED0"))
 		slash_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
 		slash_lbl.add_theme_constant_override("outline_size", 3)
+		slash_lbl.add_theme_font_override("font", _tile_font)
 		tile.add_child(slash_lbl)
 
 		var label_width: float = den_str.length() * fs_nd * 0.6
 		var den_lbl := Label.new()
 		den_lbl.name = "denominator"
 		den_lbl.text = den_str
-		den_lbl.position = Vector2(_tile_w - label_width - 5, _tile_h - fs_nd - 4)
+		den_lbl.position = Vector2(_tile_w - label_width - 5, _tile_h - fs_nd - 9)
 		den_lbl.size = Vector2(label_width + fs_nd, fs_nd * 1.5)
 		den_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		den_lbl.add_theme_font_size_override("font_size", fs_nd)
 		den_lbl.add_theme_color_override("font_color", Color("#F0EED0"))
 		den_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
 		den_lbl.add_theme_constant_override("outline_size", 3)
+		den_lbl.add_theme_font_override("font", _tile_font)
 		tile.add_child(den_lbl)
 
 	data["node"]       = tile
