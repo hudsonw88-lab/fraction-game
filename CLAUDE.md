@@ -1,6 +1,6 @@
 # Fraction Game — Project Memory
 
-> Last updated: 2026-05-27
+> Last updated: 2026-05-29
 > Read this file at the start of every session to restore full context.
 
 ---
@@ -13,116 +13,177 @@ The broader motivation: the game is intended to genuinely improve FDP (fractions
 
 ---
 
-## 2. Core Mechanic
+## 2. Core Mechanic — CONFIRMED THROUGH PLAYTESTING
 
-- A grid of tiles (size TBD, ~10×10 as starting point) fills the screen
-- Each tile displays a fraction (e.g. 1/2, 3/6, 2/4, 1/3, 3/9...)
-- The player swipes a connected path of tiles that are all equivalent to each other
+- Grid of 7×12 tiles (portrait orientation, 393×852 viewport)
+- Each tile displays a fraction (e.g. 1/2, 3/6, 2/4...)
+- Player swipes a connected path of tiles that are all equivalent to each other
 - Connections are **horizontal and vertical only** — no diagonals
-- Minimum chain length to clear: **TBD — 3 is the working assumption, needs playtesting** (2 felt potentially too easy)
-- On clearing a chain, tiles above fall down and new tiles spawn to fill the grid
-- Player loses if the grid becomes too full (overfill = game over)
+- **Minimum chain length: 3** — confirmed correct through playtesting (2 was too easy)
+- Chain only begins when player starts moving, not on touch-down (prevents hovering to cheat)
+- On clearing a chain, tiles above fall down (gravity), no immediate replacement
+- **Every 5 turns**, a wave of 20–30 new tiles spawns from above into empty cells
+- **Game over** when grid reaches 84 tiles and a new tile cannot be placed
+- Shuffle button available (3 per game, costs 1 turn each)
 
 ---
 
-## 3. Tile & Fraction Design
+## 3. Fraction Families — FINALISED
 
-- Tiles show fractions in standard form (1/2, 2/4, 3/6, 4/8 etc.)
-- Equivalent fractions are determined by reducing to lowest terms and comparing
-- The distribution of fractions on the grid is a critical design problem: needs enough equivalent pairs for valid moves to always exist, but not so many obvious matches that it's trivial
-- Grid must always guarantee at least one valid move (dead grid = bad)
-- Fraction families to include (initial mode): halves, thirds, quarters, fifths, sixths, eighths, ninths, tenths, twelfths
+Five active families, weighted by spawn probability. Equivalence checked via cross-multiplication (n1×d2 == n2×d1), no GCD needed.
 
-### Power-up tiles
-- A wildcard tile that can extend/join any chain regardless of fraction value
-- May also have a secondary effect (e.g. destroy all surrounding tiles)
-- Details TBD — not in first prototype
+| Family | Display forms | Spawn weight |
+|---|---|---|
+| 1/2 | 1/2, 2/4, 3/6, 4/8, 5/10, 6/12 | 40% |
+| 1/3 | 1/3, 2/6, 3/9, 4/12 | 20% |
+| 2/3 | 2/3, 4/6, 6/9, 8/12 | 20% |
+| 1/4 | 1/4, 2/8, 3/12 | 10% |
+| 3/4 | 3/4, 6/8, 9/12 | 10% |
 
----
+**Trap fractions** (non-equivalent obstacle tiles, share denominators with active families to create confusion):
+`2/5, 3/5, 4/5, 1/5, 1/6, 5/6, 3/7, 5/8, 7/8, 4/9, 5/9`
 
-## 4. Game Modes
+**Tile spawn rates:**
+- Initial grid: 2% power-up, 5% trap, 93% fraction (weighted by family)
+- Wave spawns: 5% power-up, 8% trap, 87% fraction (weighted by family)
 
-### Mode 1 — Fractions only (base game)
-Tiles show fractions only. Player matches equivalent fractions.
-
-### Mode 2 — Fractions + Percentages
-Tiles may show fractions OR percentages. 1/2 tile connects to 50% tile.
-
-### Mode 3 — Full FDP
-All three forms: fractions, decimals, percentages. 1/2 = 0.5 = 50% all connectable.
-
-Modes form a natural difficulty ladder. Start with Mode 1, unlock later modes.
+**Guaranteed power-up**: one power-up is force-spawned every 20 tiles added regardless of the 5% roll. Counter resets on any power-up appearance.
 
 ---
 
-## 5. Win / Lose Conditions
+## 4. Power-up Tiles — IMPLEMENTED
 
-**Lose condition:** Grid becomes overfull — new tiles can no longer spawn.
+Power-up tiles act as wildcards (join any chain regardless of family) AND trigger an effect when cleared. Effect only fires if the tile immediately before or after it in the drag chain shares the same colour as the power-up tile.
 
-**Spawn mechanic (working model):** A set number of new tiles spawn every N turns/moves.
-
-**Win condition / structure — TBD, leading candidates:**
-- Endless survival (score-based) — simplest to implement, good for first prototype
-- Level structure: clear X% of tiles to pass, fractions get harder each level — probably best fit for educational goals
-- Wave survival: waves of tiles with rest periods between — rewards planning over speed
-
-**Decision deferred to playtesting.** Build the early prototype with endless/survival first, then test which feel fits best.
+| Type | Spawn weight | Effect |
+|---|---|---|
+| Bomb | 40% | Destroys all tiles in a 3×3 area. Destroyed tiles score points but don't count toward colour multiplier. |
+| Stall | 30% | Delays next wave by 1 turn. Wave countdown updates visually. |
+| Colour Blast | 20% | Repaints all tiles within Manhattan distance 2 (diamond shape, 13 tiles) to a randomly selected colour. |
+| Family Swap | 10% | Player picks a family on the grid, then a target family. All tiles of the first convert to the second. |
 
 ---
 
-## 6. Tone & Story
+## 5. Scoring System — IMPLEMENTED
 
-Silly, lightweight story framing. Working concept:
+- Base: 10 points per tile cleared in a chain (3 tiles = 10pts, 4 = 20pts, 5 = 30pts etc.)
+- **Colour multiplier**: find the modal colour among the chain's tiles. Count how many tiles share that colour. Multiplier = 1 + (matching count - 1) × 0.5. So 2 matching = ×1.5, 3 = ×2, 4 = ×2.5 etc.
+- Multiplier displayed briefly on screen when triggered ("×2!")
+- Bomb-destroyed tiles score base points but don't factor into colour multiplier
+
+---
+
+## 6. Grid Seeding Algorithm — VALIDATED
+
+Simulation-validated (50,000 moves tested). Full spec in `fraction-distribution-spec.md`.
+
+- Pick active families weighted by spawn rates
+- For each family plant a guaranteed 3-tile connected seed chain via random walk
+- Scatter extra tiles avoiding placing identical display strings adjacent to each other
+- Fill remainder with trap fractions and power-up tiles per spawn rates
+- If no valid chain exists post-spawn: trigger shuffle (redistribute tiles, guarantee chains)
+- Expected shuffle rate: ~0.3–0.6% of moves
+
+---
+
+## 7. Tone & Story — DIRECTION SET, NOT YET BUILT
+
+Campy B-movie tone. The fractions are the enemy — literally.
 
 > "Help commander, it's the fractions — they're out of control! You need to stop them or we're all doomed!"
 
-Campy B-movie tone. The fractions are the enemy (literally). Story doesn't need to be deep — just enough to give the game a voice and make the tutorial feel natural.
+Visual style: **playful and characterful**, not clean/minimal. Think a world at war against fraction enemies. Fraction tiles are the villains. The player is a commander destroying them.
 
-The game should **look nice** despite the low art scope. Clean typography on tiles, satisfying animations for chains clearing and tiles falling. Polish over complexity.
-
----
-
-## 7. Tech Stack
-
-- **Engine:** Godot (version TBD — use latest stable)
-- **Language:** GDScript (Python-like, suits William's scripting background)
-- **Platform target:** Mobile (iOS and/or Android)
-- **William's experience:** Very limited Godot, some prior exposure. Strong Python/scripting background.
+Art approach:
+- **Stable Diffusion** (William has experience): background art, character illustrations, B-movie splash screens, game over screens, tile border textures
+- **Claude Design** (see section 11): UI layout, HUD design, menus, screen mockups
+- **Claude Code**: implement assets into Godot
 
 ---
 
-## 8. Key Design Principles
+## 8. Tech Stack — CONFIRMED
+
+- **Engine:** Godot 4.6.3
+- **Language:** GDScript
+- **Platform target:** Android (primary), iOS (later)
+- **Viewport:** 393×852 (portrait, iPhone 15 proportions)
+- **Stretch mode:** canvas_items, aspect expand
+- **Repository:** https://github.com/hudsonw88-lab/fraction-game
+- **William's experience:** Limited Godot, strong Python/scripting background
+
+---
+
+## 9. Development Status — WHERE WE ARE NOW
+
+### Completed ✓
+- 7×12 portrait grid rendering
+- Fraction data model (family, display, num, den, is_filler)
+- Touch input (InputEventScreenTouch / InputEventScreenDrag)
+- Drag chain selection with equivalence filtering
+- Chain validation (min 3, orthogonal only, no backtrack cheating)
+- Clear → gravity → wave spawn loop
+- Fall and spawn animations (tween-based)
+- Score system with colour multiplier
+- Wave spawn system (every 5 turns, 20–30 tiles)
+- Wave countdown indicator
+- Game over screen
+- All four power-up tile types (Bomb, Stall, Colour Blast, Family Swap)
+- Power-up activation via colour match
+- Guaranteed power-up counter (every 20 tiles)
+- Shuffle button (3 per game, costs 1 turn)
+- Android export and tested on physical device
+- Git repository set up and pushed to GitHub
+- Cluster prevention (no identical display strings adjacent)
+
+### Next up — Aesthetics phase
+The core loop is solid and playtested on device. The game is now entering the visual design phase. Do not add major new mechanics until visual identity is established.
+
+---
+
+## 10. Open Questions
+
+- Win condition: endless survival confirmed for prototype. Level structure (clear X% to pass) probably best fit for educational goals long-term — defer to after visual pass.
+- Minimum chain of 2 as a lower-scoring option? Raised during playtesting, deferred.
+- Fraction display as proper typeset fractions (stacked num/denom) vs flat string "3/6"?
+- Future modes: Mode 2 (fractions + percentages), Mode 3 (full FDP) — not started.
+- Difficulty scaling over time within a session?
+- Tutorial / onboarding?
+
+---
+
+## 11. Visual Design Pipeline — NEXT PHASE
+
+### Claude Design (claude.ai/design)
+Launched April 2026 by Anthropic Labs, powered by Claude Opus. Use it for:
+- HUD layout (score, wave counter, shuffle button placement)
+- Game over screen design
+- Menu and splash screen mockups
+- Tile frame and border design
+- Overall UI style guide
+
+Key feature: when a design is ready, Claude Design packages a handoff bundle that can be passed directly to Claude Code to implement in Godot. Workflow: design in Claude Design → hand off to Claude Code → implement in Godot.
+
+Available to Claude Pro, Max, Team and Enterprise subscribers.
+
+### Stable Diffusion (William's tool)
+Use for:
+- Background art (fraction battlefield scene)
+- Character art (commander character, fraction villain faces)
+- Splash screen and game over illustrations
+- Tile texture overlays and border art
+
+### What NOT to use Claude Design for
+Godot-ready sprite assets need to come from Stable Diffusion or be built in code. Claude Design is for UI layout and screen design, not game sprites.
+
+---
+
+## 12. Key Design Principles
 
 1. **The maths is the mechanic** — equivalence recognition is the action, not a gate
-2. **Low art scope** — tiles, text, colour, animation. No 3D, no complex environments
-3. **Playtest early** — build rough, test the feel before committing to structure
-4. **Fun first** — if it's not fun it won't be played, and if it's not played it won't teach anything
-
----
-
-## 9. First Milestone — Prototype
-
-Build a minimal playable prototype in Godot:
-- Grid of fraction tiles (start smaller than 10×10 for testing, e.g. 6×6)
-- Swipe detection along horizontal/vertical paths
-- Fraction equivalence check (reduce both to lowest terms, compare)
-- Chain validation (minimum length, connected path)
-- Tiles clear on valid chain, tiles above fall, new tiles spawn
-- No story, no power-ups, no modes — just the core loop
-
-**Goal:** Is the core mechanic fun? Does spotting and clearing a chain feel satisfying?
-
----
-
-## 10. Open Questions (resolve via playtesting / design)
-
-- Grid size: 10×10 or smaller?
-- Minimum chain length: 2 or 3?
-- Spawn rate: how many tiles, how often?
-- Win condition: endless, levels, or waves?
-- Dead grid handling: shuffle, auto-clear, or prevent via spawn logic?
-- Visual style: clean/minimal, playful/cartoon?
-- Godot version to use?
+2. **Fun first** — if it's not fun it won't be played, and if it's not played it won't teach anything
+3. **Playtest before committing** — core loop playtested on device before adding features
+4. **Polish over complexity** — satisfying animations and visual clarity matter more than more mechanics
+5. **Colour is strategy, not hint** — tile colours are random, never indicate family. Colour matching is a bonus layer for multipliers only.
 
 ---
 

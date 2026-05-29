@@ -15,14 +15,6 @@ run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.6", "Mobile")
 config/icon="res://icon.svg"
 
-[physics]
-
-3d/physics_engine="Jolt Physics"
-
-[input_devices]
-
-pointing/emulate_mouse_from_touch=true
-
 [display]
 
 window/size/viewport_width=393
@@ -30,7 +22,16 @@ window/size/viewport_height=852
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
 [rendering]
 
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
