@@ -578,19 +578,47 @@ func _spawn_tile(row: int, col: int) -> void:
 	if data["is_wildcard"]:
 		_add_powerup_icon(tile, data["powerup_type"])
 	else:
-		var label := Label.new()
-		label.text = data["display"]
-		label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.vertical_alignment   = VERTICAL_ALIGNMENT_CENTER
-		var font_size: int
-		match data["display"].length():
-			1, 2, 3: font_size = int(_tile_h * 0.34)
-			4:       font_size = int(_tile_h * 0.27)
-			_:       font_size = int(_tile_h * 0.21)
-		label.add_theme_font_size_override("font_size", font_size)
-		label.add_theme_color_override("font_color", Color.WHITE)
-		tile.add_child(label)
+		var num_str: String = str(data["num"])
+		var den_str: String = str(data["den"])
+		var fs_nd: int = int(_tile_h * 0.32)
+		var fs_sl: int = int(_tile_h * 0.36)
+
+		var num_lbl := Label.new()
+		num_lbl.name = "numerator"
+		num_lbl.text = num_str
+		num_lbl.position = Vector2(5, 4)
+		num_lbl.size = Vector2(_tile_w, _tile_h * 0.5)
+		num_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		num_lbl.add_theme_font_size_override("font_size", fs_nd)
+		num_lbl.add_theme_color_override("font_color", Color("#F0EED0"))
+		num_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+		num_lbl.add_theme_constant_override("outline_size", 3)
+		tile.add_child(num_lbl)
+
+		var slash_lbl := Label.new()
+		slash_lbl.name = "slash"
+		slash_lbl.text = "/"
+		slash_lbl.position = Vector2(_tile_w / 2.0 - fs_sl / 3.0, _tile_h / 2.0 - fs_sl / 2.0)
+		slash_lbl.size = Vector2(fs_sl, fs_sl * 1.5)
+		slash_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slash_lbl.add_theme_font_size_override("font_size", fs_sl)
+		slash_lbl.add_theme_color_override("font_color", Color("#F0EED0"))
+		slash_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+		slash_lbl.add_theme_constant_override("outline_size", 3)
+		tile.add_child(slash_lbl)
+
+		var label_width: float = den_str.length() * fs_nd * 0.6
+		var den_lbl := Label.new()
+		den_lbl.name = "denominator"
+		den_lbl.text = den_str
+		den_lbl.position = Vector2(_tile_w - label_width - 5, _tile_h - fs_nd - 4)
+		den_lbl.size = Vector2(label_width + fs_nd, fs_nd * 1.5)
+		den_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		den_lbl.add_theme_font_size_override("font_size", fs_nd)
+		den_lbl.add_theme_color_override("font_color", Color("#F0EED0"))
+		den_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+		den_lbl.add_theme_constant_override("outline_size", 3)
+		tile.add_child(den_lbl)
 
 	data["node"]       = tile
 	data["style"]      = style
@@ -1018,7 +1046,7 @@ func _overflow_game_over_sequence(empty: Array, count: int) -> void:
 			4:       fs = int(_tile_h * 0.27)
 			_:       fs = int(_tile_h * 0.21)
 		lbl.add_theme_font_size_override("font_size", fs)
-		lbl.add_theme_color_override("font_color", Color.WHITE)
+		lbl.add_theme_color_override("font_color", Color("#F0EED0"))
 		tile.add_child(lbl)
 		add_child(tile)
 		overflow_nodes.append(tile)
@@ -1319,14 +1347,8 @@ func _apply_family_swap() -> void:
 		d["num"]     = new_form[0]
 		d["den"]     = new_form[1]
 		if d["node"] != null:
-			var lbl: Label = d["node"].get_child(0)
-			lbl.text = d["display"]
-			var fs: int
-			match d["display"].length():
-				1, 2, 3: fs = int(_tile_h * 0.34)
-				4:       fs = int(_tile_h * 0.27)
-				_:       fs = int(_tile_h * 0.21)
-			lbl.add_theme_font_size_override("font_size", fs)
+			(d["node"].get_node("numerator") as Label).text = str(d["num"])
+			(d["node"].get_node("denominator") as Label).text = str(d["den"])
 
 	# Glow (0.8s): bright white border → tint of base_color → fade out
 	if not target_tiles.is_empty():

@@ -1,6 +1,6 @@
 # Fraction Game — Project Memory
 
-> Last updated: 2026-05-29
+> Last updated: 2026-05-29 (session 2)
 > Read this file at the start of every session to restore full context.
 
 ---
@@ -126,7 +126,6 @@ Art approach:
 - Score system with colour multiplier
 - Wave spawn system (every 5 turns, 20–30 tiles)
 - Wave countdown indicator
-- Game over screen
 - All four power-up tile types (Bomb, Stall, Colour Blast, Family Swap)
 - Power-up activation via colour match
 - Guaranteed power-up counter (every 20 tiles)
@@ -134,20 +133,49 @@ Art approach:
 - Android export and tested on physical device
 - Git repository set up and pushed to GitHub
 - Cluster prevention (no identical display strings adjacent)
+- **Colourblind-safe tile palette** (Paul Tol bright: blue/cyan/teal/orange/red)
+- **Power-up icons** — procedurally drawn geometric icons in GDScript (bomb circle+fuse, snowflake, sunburst, double-arrow). Replaced emoji which didn't render on Android.
+- **Main menu scene** (MainMenu.tscn / MainMenu.gd) — background image (res://assets/fractions_game_menu_393x852.png), chalkboard HIGH SCORE + LAST SCORE display, transparent Play/Exit buttons overlaid on art
+- **Save system** — user://save.json stores `high_score` and `last_score`. Written on game over and Give Up; Restart skips save. Read by main menu on launch.
+- **In-game pause menu** — "..." circular button top-right of HUD. Overlay with Restart (no save), Give Up (saves + shows game over screen), Exit (quit). Uses PROCESS_MODE_ALWAYS so buttons work while tree is paused.
+- **Game over screen** — Play Again (reload, no save) and Main Menu buttons below score label
+- **Animated overflow game-over sequence** — when a wave can't fit: fills remaining empty cells normally, then rains excess tiles from random positions above the grid with rotation/drift, grid compresses and bounces, overflow tiles fall off bottom with fade, then game over screen appears
+- **Tile visual polish** — 3D pill appearance: GradientTexture2D shine overlay (white→transparent at midpoint), 2px dark bottom border on base StyleBoxFlat, coloured 4px border preserved on power-up tiles
+- **Diagonal fraction label layout** — numerator top-left (pos 5,4), "/" centred, denominator bottom-right (estimated width). All #F0EED0 with dark outline. Named nodes ("numerator", "slash", "denominator") used by _apply_family_swap via get_node().
+- **Multiplier label** — yellow text, 8px black outline, on CanvasLayer layer 10 (always above tiles). Holds 1.2s then fades 0.8s. Sub-label beneath shows pun: NICE / GREAT WORK / NUMERATED! / TOTAL DENOMINATION!
+- **TOP_BAR_H** increased from 40 to 56px
 
-### Next up — Aesthetics phase
-The core loop is solid and playtested on device. The game is now entering the visual design phase. Do not add major new mechanics until visual identity is established.
+### Tile node structure (critical — do not break)
+Every non-wildcard tile Panel has these children in order:
+- **child 0**: shine `TextureRect` (GradientTexture2D, MOUSE_FILTER_IGNORE)
+- **child 1**: numerator `Label` (name = "numerator")
+- **child 2**: slash `Label` (name = "slash")
+- **child 3**: denominator `Label` (name = "denominator")
+
+`data["style"]` always points to the base `StyleBoxFlat` — all colour mutation code (highlight, colour blast, family swap glow) uses this reference. Do not change what data["style"] points to.
+
+Wildcard (power-up) tiles: child 0 = shine, child 1+ = geometric icon nodes from `_add_powerup_icon`.
+
+`_apply_family_swap` updates labels via `get_node("numerator")` and `get_node("denominator")` — not by index.
+
+### Next up
+Core loop and visual foundation are solid. Priorities:
+- Character/narrative art (Stable Diffusion): background battlefield, commander, tile villain faces
+- Sound effects and music
+- Tutorial / onboarding flow
+- Difficulty scaling within a session
 
 ---
 
 ## 10. Open Questions
 
-- Win condition: endless survival confirmed for prototype. Level structure (clear X% to pass) probably best fit for educational goals long-term — defer to after visual pass.
+- Win condition: endless survival confirmed for prototype. Level structure (clear X% to pass) probably best fit for educational goals long-term — defer to after art pass.
 - Minimum chain of 2 as a lower-scoring option? Raised during playtesting, deferred.
-- Fraction display as proper typeset fractions (stacked num/denom) vs flat string "3/6"?
+- Fraction display: currently diagonal layout (num top-left, / centre, den bottom-right) — resolved for now, but could revisit if playtesting finds it confusing.
 - Future modes: Mode 2 (fractions + percentages), Mode 3 (full FDP) — not started.
 - Difficulty scaling over time within a session?
-- Tutorial / onboarding?
+- Tutorial / onboarding? (needed before wider release)
+- "Exit to menu" vs "quit app" in pause menu — currently Exit quits the app. Worth playtesting whether players expect it to go to menu instead.
 
 ---
 
