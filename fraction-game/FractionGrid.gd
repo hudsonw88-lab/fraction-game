@@ -29,11 +29,11 @@ const TRAPS: Array = [
 ]
 
 const TILE_COLORS: Array[Color] = [
-	Color("#e05a5a"),
-	Color("#5a9de0"),
-	Color("#5abe6e"),
-	Color("#e0b84a"),
-	Color("#a05ae0"),
+	Color("#0077BB"),
+	Color("#33BBEE"),
+	Color("#009988"),
+	Color("#EE7733"),
+	Color("#CC3311"),
 ]
 const FILLER_COLOR := Color("#7a7a8a")
 
@@ -72,6 +72,7 @@ var _score_label: Label
 var _wave_label: Label
 var _shuffle_button: Button
 var _multiplier_label: Label
+var _multiplier_sub_label: Label
 var _game_over: bool = false
 var _game_over_overlay: ColorRect
 var _game_over_score: Label
@@ -165,10 +166,28 @@ func _ready() -> void:
 	_multiplier_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_multiplier_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_multiplier_label.add_theme_font_size_override("font_size", 64)
-	_multiplier_label.add_theme_color_override("font_color", Color.WHITE)
+	_multiplier_label.add_theme_color_override("font_color", Color.YELLOW)
+	_multiplier_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_multiplier_label.add_theme_constant_override("outline_size", 8)
 	_multiplier_label.text = "2x!"
 	_multiplier_label.modulate.a = 0.0
-	add_child(_multiplier_label)
+	var multiplier_layer := CanvasLayer.new()
+	multiplier_layer.layer = 10
+	add_child(multiplier_layer)
+	multiplier_layer.add_child(_multiplier_label)
+
+	_multiplier_sub_label = Label.new()
+	_multiplier_sub_label.position = Vector2(0, vp_size.y * 0.5 + 40)
+	_multiplier_sub_label.size = Vector2(vp_size.x, 80)
+	_multiplier_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_multiplier_sub_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_multiplier_sub_label.add_theme_font_size_override("font_size", 64)
+	_multiplier_sub_label.add_theme_color_override("font_color", Color.YELLOW)
+	_multiplier_sub_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_multiplier_sub_label.add_theme_constant_override("outline_size", 8)
+	_multiplier_sub_label.text = ""
+	_multiplier_sub_label.modulate.a = 0.0
+	multiplier_layer.add_child(_multiplier_sub_label)
 
 	_game_over_overlay = ColorRect.new()
 	_game_over_overlay.color = Color(0, 0, 0, 0.82)
@@ -339,6 +358,121 @@ func _tick_spawn_counter(tile: Dictionary) -> Dictionary:
 
 # --- Tile node management ---
 
+func _add_powerup_icon(tile: Panel, ptype: String) -> void:
+	var tw := _tile_w
+	var th := _tile_h
+	var cx := tw / 2.0
+	var cy := th / 2.0
+	var unit: float = min(tw, th) * 0.42
+
+	match ptype:
+		"bomb":
+			var r := unit * 0.62
+			var body := Panel.new()
+			body.position = Vector2(cx - r, cy - r + unit * 0.08)
+			body.size = Vector2(r * 2.0, r * 2.0)
+			var bs := StyleBoxFlat.new()
+			bs.bg_color = Color(0.08, 0.05, 0.02)
+			var ri := int(r)
+			bs.corner_radius_top_left    = ri
+			bs.corner_radius_top_right   = ri
+			bs.corner_radius_bottom_left  = ri
+			bs.corner_radius_bottom_right = ri
+			body.add_theme_stylebox_override("panel", bs)
+			tile.add_child(body)
+			var fuse := Line2D.new()
+			fuse.width = max(2.0, unit * 0.1)
+			fuse.default_color = Color(0.9, 0.7, 0.2)
+			fuse.add_point(Vector2(cx + r * 0.5, cy - r * 0.25))
+			fuse.add_point(Vector2(cx + r * 0.9, cy - r * 1.05))
+			tile.add_child(fuse)
+
+		"stall":
+			var arm := unit * 0.82
+			for i in 3:
+				var angle := PI / 3.0 * i
+				var line := Line2D.new()
+				line.width = max(2.0, unit * 0.1)
+				line.default_color = Color.WHITE
+				line.add_point(Vector2(cx + cos(angle) * arm, cy + sin(angle) * arm))
+				line.add_point(Vector2(cx - cos(angle) * arm, cy - sin(angle) * arm))
+				tile.add_child(line)
+			var bar_len := arm * 0.28
+			var bar_dist := arm * 0.52
+			for i in 6:
+				var angle := PI / 3.0 * i
+				var mid := Vector2(cx + cos(angle) * bar_dist, cy + sin(angle) * bar_dist)
+				var perp := Vector2(-sin(angle), cos(angle))
+				var bar := Line2D.new()
+				bar.width = max(1.5, unit * 0.08)
+				bar.default_color = Color.WHITE
+				bar.add_point(mid - perp * bar_len)
+				bar.add_point(mid + perp * bar_len)
+				tile.add_child(bar)
+
+		"colour_blast":
+			var ray_inner := unit * 0.25
+			var ray_outer := unit * 0.78
+			for i in 8:
+				var angle := TAU / 8.0 * i
+				var ray := Line2D.new()
+				ray.width = max(2.0, unit * 0.1)
+				ray.default_color = Color.WHITE
+				ray.add_point(Vector2(cx + cos(angle) * ray_inner, cy + sin(angle) * ray_inner))
+				ray.add_point(Vector2(cx + cos(angle) * ray_outer, cy + sin(angle) * ray_outer))
+				tile.add_child(ray)
+			var r := unit * 0.22
+			var circ := Panel.new()
+			circ.position = Vector2(cx - r, cy - r)
+			circ.size = Vector2(r * 2.0, r * 2.0)
+			var cs := StyleBoxFlat.new()
+			cs.bg_color = Color.WHITE
+			var ri := int(r)
+			cs.corner_radius_top_left    = ri
+			cs.corner_radius_top_right   = ri
+			cs.corner_radius_bottom_left  = ri
+			cs.corner_radius_bottom_right = ri
+			circ.add_theme_stylebox_override("panel", cs)
+			tile.add_child(circ)
+
+		"family_swap":
+			var aw := unit * 0.78
+			var ah := unit * 0.28
+			var gap := unit * 0.22
+			var x_left  := cx - aw * 0.5
+			var x_right := cx + aw * 0.5
+
+			var y1 := cy - gap
+			var arr1 := Line2D.new()
+			arr1.width = max(2.0, unit * 0.1)
+			arr1.default_color = Color.WHITE
+			arr1.add_point(Vector2(x_right, y1))
+			arr1.add_point(Vector2(x_left, y1))
+			tile.add_child(arr1)
+			var head1 := Line2D.new()
+			head1.width = max(2.0, unit * 0.1)
+			head1.default_color = Color.WHITE
+			head1.add_point(Vector2(x_left + ah, y1 - ah * 0.65))
+			head1.add_point(Vector2(x_left, y1))
+			head1.add_point(Vector2(x_left + ah, y1 + ah * 0.65))
+			tile.add_child(head1)
+
+			var y2 := cy + gap
+			var arr2 := Line2D.new()
+			arr2.width = max(2.0, unit * 0.1)
+			arr2.default_color = Color.WHITE
+			arr2.add_point(Vector2(x_left, y2))
+			arr2.add_point(Vector2(x_right, y2))
+			tile.add_child(arr2)
+			var head2 := Line2D.new()
+			head2.width = max(2.0, unit * 0.1)
+			head2.default_color = Color.WHITE
+			head2.add_point(Vector2(x_right - ah, y2 - ah * 0.65))
+			head2.add_point(Vector2(x_right, y2))
+			head2.add_point(Vector2(x_right - ah, y2 + ah * 0.65))
+			tile.add_child(head2)
+
+
 func _spawn_tile(row: int, col: int) -> void:
 	var x := MARGIN + col * (_tile_w + GAP)
 	var y := _grid_top + row * (_tile_h + GAP)
@@ -367,19 +501,22 @@ func _spawn_tile(row: int, col: int) -> void:
 	tile.add_theme_stylebox_override("panel", style)
 	add_child(tile)
 
-	var label := Label.new()
-	label.text = data["display"]
-	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment   = VERTICAL_ALIGNMENT_CENTER
-	var font_size: int
-	match data["display"].length():
-		1, 2, 3: font_size = int(_tile_h * 0.34)
-		4:       font_size = int(_tile_h * 0.27)
-		_:       font_size = int(_tile_h * 0.21)
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", Color.WHITE)
-	tile.add_child(label)
+	if data["is_wildcard"]:
+		_add_powerup_icon(tile, data["powerup_type"])
+	else:
+		var label := Label.new()
+		label.text = data["display"]
+		label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment   = VERTICAL_ALIGNMENT_CENTER
+		var font_size: int
+		match data["display"].length():
+			1, 2, 3: font_size = int(_tile_h * 0.34)
+			4:       font_size = int(_tile_h * 0.27)
+			_:       font_size = int(_tile_h * 0.21)
+		label.add_theme_font_size_override("font_size", font_size)
+		label.add_theme_color_override("font_color", Color.WHITE)
+		tile.add_child(label)
 
 	data["node"]       = tile
 	data["style"]      = style
@@ -520,10 +657,20 @@ func _show_multiplier(multiplier: float) -> void:
 		_multiplier_label.text = "×%d!" % int(multiplier)
 	else:
 		_multiplier_label.text = "×%.1f!" % multiplier
+	if multiplier <= 2.0:
+		_multiplier_sub_label.text = "NICE"
+	elif multiplier <= 3.0:
+		_multiplier_sub_label.text = "GREAT WORK"
+	elif multiplier <= 4.0:
+		_multiplier_sub_label.text = "NUMERATED!"
+	else:
+		_multiplier_sub_label.text = "TOTAL DENOMINATION!"
 	_multiplier_label.modulate.a = 1.0
+	_multiplier_sub_label.modulate.a = 1.0
 	var tween := create_tween()
-	tween.tween_interval(0.6)
-	tween.tween_property(_multiplier_label, "modulate:a", 0.0, 0.4)
+	tween.set_parallel(true)
+	tween.tween_property(_multiplier_label,     "modulate:a", 0.0, 0.8).set_delay(1.2)
+	tween.tween_property(_multiplier_sub_label, "modulate:a", 0.0, 0.8).set_delay(1.2)
 
 
 func _process_chain() -> void:
@@ -602,52 +749,63 @@ func _process_chain() -> void:
 		grid_data[cell.y][cell.x]["node"].queue_free()
 		grid_data[cell.y][cell.x] = null
 
-	# Bomb: destroy all tiles in a 3×3 around each bomb (chain cells already gone)
-	var bomb_targets: Array[Vector2i] = []
+	# Bomb chain reaction: detonate sequentially, each blast can trigger more bombs
+	var bomb_queue: Array[Vector2i] = []
+	var detonated: Dictionary = {}
 	for pu in powerups:
 		if pu["type"] == "bomb":
-			var origin: Vector2i = pu["cell"] as Vector2i
-			for dy in range(-1, 2):
-				for dx in range(-1, 2):
-					var cell := Vector2i(origin.x + dx, origin.y + dy)
-					if cell.x < 0 or cell.x >= GRID_COLS or cell.y < 0 or cell.y >= GRID_ROWS:
-						continue
-					if grid_data[cell.y][cell.x] != null and not bomb_targets.has(cell):
-						bomb_targets.append(cell)
+			var orig: Vector2i = pu["cell"] as Vector2i
+			bomb_queue.append(orig)
+			detonated[orig] = true
 
-	if not bomb_targets.is_empty():
-		var bomb_tween := create_tween()
-		bomb_tween.set_parallel(true)
-		for cell in bomb_targets:
-			var node: Panel = grid_data[cell.y][cell.x]["node"]
-			node.pivot_offset = Vector2(_tile_w / 2.0, _tile_h / 2.0)
-			bomb_tween.tween_property(node, "scale", Vector2.ZERO, 0.1)
-		await bomb_tween.finished
-		for cell in bomb_targets:
-			if grid_data[cell.y][cell.x] != null:
+	var bomb_destroyed_count := 0
+	while not bomb_queue.is_empty():
+		var origin: Vector2i = bomb_queue.pop_front()
+		await _spawn_shockwave(origin)
+
+		var targets: Array[Vector2i] = []
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var cell := Vector2i(origin.x + dx, origin.y + dy)
+				if cell.x < 0 or cell.x >= GRID_COLS or cell.y < 0 or cell.y >= GRID_ROWS:
+					continue
+				if grid_data[cell.y][cell.x] != null:
+					targets.append(cell)
+
+		if not targets.is_empty():
+			var bomb_tween := create_tween()
+			bomb_tween.set_parallel(true)
+			for cell in targets:
+				var node: Panel = grid_data[cell.y][cell.x]["node"]
+				node.pivot_offset = Vector2(_tile_w / 2.0, _tile_h / 2.0)
+				bomb_tween.tween_property(node, "scale", Vector2.ZERO, 0.1)
+			await bomb_tween.finished
+
+			# Detect chain-reaction bombs before freeing tiles
+			for cell in targets:
+				if grid_data[cell.y][cell.x] == null:
+					continue
+				var d = grid_data[cell.y][cell.x]
+				if d["is_wildcard"] and d["powerup_type"] == "bomb" and not detonated.has(cell):
+					bomb_queue.append(cell)
+					detonated[cell] = true
+			for cell in targets:
+				if grid_data[cell.y][cell.x] == null:
+					continue
 				grid_data[cell.y][cell.x]["node"].queue_free()
 				grid_data[cell.y][cell.x] = null
-		_score += bomb_targets.size() * 10
+				bomb_destroyed_count += 1
+
+	if bomb_destroyed_count > 0:
+		_score += bomb_destroyed_count * 10
 		_score_label.text = str(_score)
 
-	# Colour blast: recolor a radius-2 diamond (Manhattan distance ≤ 2) before gravity
+	# Colour blast: animated roulette overlay then ripple recolor
 	for pu in powerups:
 		if pu["type"] == "colour_blast":
 			var origin: Vector2i = pu["cell"] as Vector2i
 			var new_color: Color = TILE_COLORS[randi() % TILE_COLORS.size()]
-			for dy in range(-2, 3):
-				for dx in range(-2, 3):
-					if abs(dx) + abs(dy) > 2:
-						continue
-					var cell := Vector2i(origin.x + dx, origin.y + dy)
-					if cell.x < 0 or cell.x >= GRID_COLS or cell.y < 0 or cell.y >= GRID_ROWS:
-						continue
-					var d = grid_data[cell.y][cell.x]
-					if d == null or d["is_filler"] or d["is_wildcard"]:
-						continue
-					d["base_color"] = new_color
-					if d["style"] != null:
-						d["style"].bg_color = new_color
+			await _animate_colour_blast(origin, new_color)
 
 	_apply_gravity()
 
@@ -669,7 +827,7 @@ func _process_chain() -> void:
 	if has_motion:
 		await motion_tween.finished
 
-	# Stall: delay next wave; flash label green to signal the bump
+	# Stall: delay next wave; clock animation then flash label green
 	var stall_count := 0
 	for pu in powerups:
 		if pu["type"] == "stall":
@@ -677,6 +835,8 @@ func _process_chain() -> void:
 	if stall_count > 0:
 		_next_wave_turn += stall_count
 		_update_wave_label()
+		for _s in stall_count:
+			await _animate_stall()
 		var flash := create_tween()
 		flash.tween_property(_wave_label, "modulate", Color(0.4, 1.0, 0.4), 0.12)
 		flash.tween_property(_wave_label, "modulate", Color.WHITE, 0.35)
@@ -904,6 +1064,37 @@ func _apply_family_swap() -> void:
 	if on_grid.is_empty():
 		return
 	var from_fam: String = await _pick_option("Convert FROM:", on_grid)
+
+	# Collect target tiles now so flash and glow have a stable list
+	var target_tiles: Array = []
+	for row in GRID_ROWS:
+		for col in GRID_COLS:
+			var d = grid_data[row][col]
+			if d == null or d["family"] != from_fam:
+				continue
+			target_tiles.append(d)
+
+	# Flash (0.3s): all targets → white → back to original colour
+	if not target_tiles.is_empty():
+		var f1 := create_tween()
+		f1.set_parallel(true)
+		for d in target_tiles:
+			var st: StyleBoxFlat = d["style"]
+			var orig: Color = d["base_color"]
+			f1.tween_method(func(c: Color): st.bg_color = c, orig, Color.WHITE, 0.15) \
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		await f1.finished
+
+		var f2 := create_tween()
+		f2.set_parallel(true)
+		for d in target_tiles:
+			var st: StyleBoxFlat = d["style"]
+			var orig: Color = d["base_color"]
+			f2.tween_method(func(c: Color): st.bg_color = c, Color.WHITE, orig, 0.15) \
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		await f2.finished
+
+	# Player picks the target family
 	var to_options: Array = []
 	for f in _active_families:
 		if f != from_fam:
@@ -912,25 +1103,52 @@ func _apply_family_swap() -> void:
 		return
 	var to_fam: String = await _pick_option("Convert TO:", to_options)
 	var to_forms: Array = FAMILIES[to_fam]
-	for row in GRID_ROWS:
-		for col in GRID_COLS:
-			var d = grid_data[row][col]
-			if d == null or d["family"] != from_fam:
-				continue
-			var new_form: Array = to_forms[randi() % to_forms.size()]
-			d["family"]  = to_fam
-			d["display"] = "%d/%d" % [new_form[0], new_form[1]]
-			d["num"]     = new_form[0]
-			d["den"]     = new_form[1]
-			if d["node"] != null:
-				var lbl: Label = d["node"].get_child(0)
-				lbl.text = d["display"]
-				var fs: int
-				match d["display"].length():
-					1, 2, 3: fs = int(_tile_h * 0.34)
-					4:       fs = int(_tile_h * 0.27)
-					_:       fs = int(_tile_h * 0.21)
-				lbl.add_theme_font_size_override("font_size", fs)
+
+	# Change (instant): apply data and label updates to all targets at once
+	for d in target_tiles:
+		var new_form: Array = to_forms[randi() % to_forms.size()]
+		d["family"]  = to_fam
+		d["display"] = "%d/%d" % [new_form[0], new_form[1]]
+		d["num"]     = new_form[0]
+		d["den"]     = new_form[1]
+		if d["node"] != null:
+			var lbl: Label = d["node"].get_child(0)
+			lbl.text = d["display"]
+			var fs: int
+			match d["display"].length():
+				1, 2, 3: fs = int(_tile_h * 0.34)
+				4:       fs = int(_tile_h * 0.27)
+				_:       fs = int(_tile_h * 0.21)
+			lbl.add_theme_font_size_override("font_size", fs)
+
+	# Glow (0.8s): bright white border → tint of base_color → fade out
+	if not target_tiles.is_empty():
+		for d in target_tiles:
+			var st: StyleBoxFlat = d["style"]
+			st.set_border_width_all(5)
+			st.border_color = Color.WHITE
+
+		var g1 := create_tween()
+		g1.set_parallel(true)
+		for d in target_tiles:
+			var st: StyleBoxFlat = d["style"]
+			var bright: Color = (d["base_color"] as Color).lightened(0.4)
+			g1.tween_method(func(c: Color): st.border_color = c, Color.WHITE, bright, 0.35) \
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		await g1.finished
+
+		var g2 := create_tween()
+		g2.set_parallel(true)
+		for d in target_tiles:
+			var st: StyleBoxFlat = d["style"]
+			var bright: Color = (d["base_color"] as Color).lightened(0.4)
+			var fade := Color(bright.r, bright.g, bright.b, 0.0)
+			g2.tween_method(func(c: Color): st.border_color = c, bright, fade, 0.45) \
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		await g2.finished
+
+		for d in target_tiles:
+			(d["style"] as StyleBoxFlat).set_border_width_all(0)
 
 
 func _pick_option(title: String, options: Array) -> String:
@@ -1003,6 +1221,213 @@ func _pick_option(title: String, options: Array) -> String:
 	_picker_rects.clear()
 	overlay.queue_free()
 	return _picker_chosen
+
+
+func _animate_stall() -> void:
+	var vp := get_viewport().get_visible_rect().size
+
+	var canvas := CanvasLayer.new()
+	canvas.layer = 10
+	add_child(canvas)
+
+	# Background panel
+	var panel_size := 200.0
+	var clock_panel := Panel.new()
+	clock_panel.position = Vector2((vp.x - panel_size) / 2.0, (vp.y - panel_size) / 2.0)
+	clock_panel.size = Vector2(panel_size, panel_size)
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.05, 0.05, 0.18, 0.92)
+	panel_style.corner_radius_top_left    = 20
+	panel_style.corner_radius_top_right   = 20
+	panel_style.corner_radius_bottom_left  = 20
+	panel_style.corner_radius_bottom_right = 20
+	clock_panel.add_theme_stylebox_override("panel", panel_style)
+	canvas.add_child(clock_panel)
+
+	# Clock face — all children positioned in screen space
+	var cx := vp.x / 2.0
+	var cy := vp.y / 2.0
+	var clock_radius := 72.0
+
+	# Outer circle outline (Line2D)
+	var face := Line2D.new()
+	face.width = 2.5
+	face.default_color = Color.WHITE
+	face.closed = true
+	face.position = Vector2(cx, cy)
+	for s in 36:
+		var angle := TAU * s / 36.0
+		face.add_point(Vector2(cos(angle), sin(angle)) * clock_radius)
+	canvas.add_child(face)
+
+	# Centre dot
+	var dot_r := 5.0
+	var dot := Panel.new()
+	dot.position = Vector2(cx - dot_r, cy - dot_r)
+	dot.size = Vector2(dot_r * 2.0, dot_r * 2.0)
+	var dot_style := StyleBoxFlat.new()
+	dot_style.bg_color = Color.WHITE
+	dot_style.corner_radius_top_left    = int(dot_r)
+	dot_style.corner_radius_top_right   = int(dot_r)
+	dot_style.corner_radius_bottom_left  = int(dot_r)
+	dot_style.corner_radius_bottom_right = int(dot_r)
+	dot.add_theme_stylebox_override("panel", dot_style)
+	canvas.add_child(dot)
+
+	# Clock hand — points up (12 o'clock) at rotation 0; winds counter-clockwise to -TAU
+	var hand := Line2D.new()
+	hand.width = 3.5
+	hand.default_color = Color.WHITE
+	hand.position = Vector2(cx, cy)
+	hand.add_point(Vector2.ZERO)
+	hand.add_point(Vector2(0.0, -clock_radius * 0.68))
+	canvas.add_child(hand)
+
+	var tween := create_tween()
+	tween.tween_property(hand, "rotation", -TAU, 2.0) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await tween.finished
+
+	canvas.queue_free()
+
+
+func _spawn_shockwave(origin: Vector2i) -> void:
+	var cx := MARGIN + origin.x * (_tile_w + GAP) + _tile_w / 2.0
+	var cy := _grid_top + origin.y * (_tile_h + GAP) + _tile_h / 2.0
+
+	var ring := Line2D.new()
+	ring.width = 3.0
+	ring.default_color = Color.WHITE
+	ring.closed = true
+	ring.z_index = 20
+	ring.position = Vector2(cx, cy)
+
+	var radius := (_tile_w + _tile_h) / 4.0
+	for s in 24:
+		var angle := TAU * s / 24.0
+		ring.add_point(Vector2(cos(angle), sin(angle)) * radius)
+	add_child(ring)
+
+	var end_scale := 2.0 * _tile_w / radius
+	var shock_tween := create_tween()
+	shock_tween.set_parallel(true)
+	shock_tween.tween_property(ring, "scale", Vector2(end_scale, end_scale), 0.35) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	shock_tween.tween_property(ring, "modulate:a", 0.0, 0.35)
+	await shock_tween.finished
+	ring.queue_free()
+
+
+func _animate_colour_blast(origin: Vector2i, new_color: Color) -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var target_idx := TILE_COLORS.find(new_color)
+	if target_idx < 0:
+		target_idx = 0
+
+	# --- Roulette overlay ---
+	var overlay := ColorRect.new()
+	overlay.color = Color(0, 0, 0, 0.78)
+	overlay.position = Vector2.ZERO
+	overlay.size = vp
+	overlay.z_index = 15
+	add_child(overlay)
+
+	var title := Label.new()
+	title.text = "COLOUR BLAST!"
+	title.position = Vector2(0, vp.y * 0.32)
+	title.size = Vector2(vp.x, 60)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_color_override("font_color", Color.WHITE)
+	overlay.add_child(title)
+
+	var swatch_size := 54.0
+	var swatch_gap := 10.0
+	var total_w := TILE_COLORS.size() * swatch_size + (TILE_COLORS.size() - 1) * swatch_gap
+	var sw_x := (vp.x - total_w) / 2.0
+	var sw_y := vp.y * 0.45
+
+	var swatches: Array = []
+	for i in TILE_COLORS.size():
+		var sw := Panel.new()
+		sw.position = Vector2(sw_x + i * (swatch_size + swatch_gap), sw_y)
+		sw.size = Vector2(swatch_size, swatch_size)
+		sw.pivot_offset = Vector2(swatch_size / 2.0, swatch_size / 2.0)
+		var st := StyleBoxFlat.new()
+		st.bg_color = TILE_COLORS[i]
+		st.corner_radius_top_left    = 10
+		st.corner_radius_top_right   = 10
+		st.corner_radius_bottom_left  = 10
+		st.corner_radius_bottom_right = 10
+		sw.add_theme_stylebox_override("panel", st)
+		overlay.add_child(sw)
+		swatches.append({"panel": sw, "style": st})
+
+	# Build spin sequence: 2 full rapid cycles (always ends at idx 0),
+	# then step towards target_idx so it clearly decelerates onto the result.
+	var sequence: Array = []
+	var cur_idx := 0
+	for _i in (TILE_COLORS.size() * 2):
+		sequence.append(cur_idx)
+		cur_idx = (cur_idx + 1) % TILE_COLORS.size()
+	while cur_idx != target_idx:
+		sequence.append(cur_idx)
+		cur_idx = (cur_idx + 1) % TILE_COLORS.size()
+	sequence.append(target_idx)
+
+	var n := sequence.size()
+	var active_swatch := -1
+	for i in n:
+		var next_idx: int = sequence[i]
+		if active_swatch >= 0:
+			(swatches[active_swatch]["style"] as StyleBoxFlat).set_border_width_all(0)
+			(swatches[active_swatch]["panel"] as Panel).scale = Vector2.ONE
+		(swatches[next_idx]["style"] as StyleBoxFlat).set_border_width_all(4)
+		(swatches[next_idx]["style"] as StyleBoxFlat).border_color = Color.WHITE
+		(swatches[next_idx]["panel"] as Panel).scale = Vector2(1.2, 1.2)
+		active_swatch = next_idx
+		var t := float(i) / float(max(n - 1, 1))
+		await get_tree().create_timer(lerp(0.05, 0.25, t * t)).timeout
+
+	await get_tree().create_timer(0.2).timeout
+	overlay.queue_free()
+
+	# --- Ripple recolor outward from origin, one ring at a time ---
+	var rings: Array = [[], [], []]
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			var dist: int = abs(dx) + abs(dy)
+			if dist > 2:
+				continue
+			var cell := Vector2i(origin.x + dx, origin.y + dy)
+			if cell.x < 0 or cell.x >= GRID_COLS or cell.y < 0 or cell.y >= GRID_ROWS:
+				continue
+			var d = grid_data[cell.y][cell.x]
+			if d == null or d["is_filler"] or d["is_wildcard"]:
+				continue
+			rings[dist].append(cell)
+
+	for ring_idx in 3:
+		if not rings[ring_idx].is_empty():
+			var ring_tween := create_tween()
+			ring_tween.set_parallel(true)
+			for cell in rings[ring_idx]:
+				var d = grid_data[cell.y][cell.x]
+				if d == null:
+					continue
+				d["base_color"] = new_color
+				var st: StyleBoxFlat = d["style"]
+				if st == null:
+					continue
+				var flash_color := new_color.lightened(0.55)
+				st.bg_color = flash_color
+				ring_tween.tween_method(func(c: Color): st.bg_color = c, flash_color, new_color, 0.22)
+		if ring_idx < 2:
+			await get_tree().create_timer(0.15).timeout
+
+	# Wait for the outer ring's flash to settle before gravity runs
+	await get_tree().create_timer(0.22).timeout
 
 
 func _families_on_grid() -> Array:
