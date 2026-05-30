@@ -46,6 +46,18 @@ func _ready() -> void:
 	exit_btn.pressed.connect(_on_exit_pressed)
 	add_child(exit_btn)
 
+	var how_btn := Button.new()
+	how_btn.position = Vector2(310, 686)
+	how_btn.size = Vector2(78, 56)
+	how_btn.text = "HOW TO\nPLAY"
+	_make_transparent(how_btn)
+	how_btn.add_theme_font_size_override("font_size", 11)
+	how_btn.add_theme_color_override("font_color", Color.WHITE)
+	how_btn.add_theme_color_override("font_outline_color", Color.BLACK)
+	how_btn.add_theme_constant_override("outline_size", 4)
+	how_btn.pressed.connect(func(): get_tree().change_scene_to_file("res://HowToPlay.tscn"))
+	add_child(how_btn)
+
 
 func _make_transparent(btn: Button) -> void:
 	var style := StyleBoxEmpty.new()
